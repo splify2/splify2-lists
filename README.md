@@ -1,124 +1,95 @@
-<div align="center">
+# Каталог доменов и подсетей
 
-<img src="https://splify2.github.io/assets/img/logo.svg" width="96" alt="">
+> Прежняя панель splify2 скоро закроется. Проект переходит на [SteerUI](https://github.com/splify2/releases/tree/steerui-dist). Подробности перехода для текущих пользователей появятся здесь.
 
-# splify2-lists
+Плагин [lists-catalog](https://github.com/splify2/splify2/tree/main/plugins/lists-catalog) прежней панели читает [lists.json](lists.json). В нём перечислены сервисы и адреса файлов для правил маршрутизации.
 
-**Каталог списков доменов и адресов для splify2**
+[Чат в Telegram](https://t.me/ssplify) · [GitHub Issues](https://github.com/splify2/splify2-lists/issues) · [CloudTips](https://pay.cloudtips.ru/p/fb925110) · [Криптовалюта](#поддержать-проект)
 
-[![Документация](https://img.shields.io/badge/документация-splify2.github.io-a897ff)](https://splify2.github.io/docs/lists/)
-[![Лицензия](https://img.shields.io/github/license/splify2/splify2-lists?label=лицензия&color=6d5ce7)](LICENSE)
-[![Telegram](https://img.shields.io/badge/Telegram-чат-2CA5E0?logo=telegram&logoColor=white)](https://t.me/ssplify)
+## Подключение каталога
 
-</div>
+По умолчанию плагин уже использует этот каталог. Если вы меняли источник, вставьте адрес каталога в поле **Настройки → Общее → Источник списков**.
 
-
-Каталог списков для [splify2](https://github.com/splify2/splify2): что можно завернуть в
-туннель, одним файлом `lists.json`.
-
-Роутер скачивает **только** `lists.json` — в нём перечислено, какие списки бывают, как они
-называются по-человечески и где лежит каждый. Сами списки живут двумя способами: свои — в
-этом репозитории, чужие — в релизах тех, кто их ведёт. Мы чужое к себе не перекладываем.
-
-## Подключить к своему роутеру
-
-В splify2: **Настройки → Общее**, карточка «Источник списков», вставить ссылку:
-
-```
+```text
 https://github.com/splify2/splify2-lists/releases/latest/download/lists.json
 ```
 
-Это же значение можно задать по ssh:
+В разделе **Настройки → Каталог** выберите сервис для правила. Чтобы узнать адрес текущего источника по SSH, выполните `ubus call splify2 lists_source '{}'`.
+
+## Поддержка
+
+Задайте вопрос в [Telegram](https://t.me/ssplify). В [GitHub Issues](https://github.com/splify2/splify2-lists/issues) укажите ID списка, поле `version` из каталога и проблемный домен или подсеть.
+
+## Поддержать проект
+
+[Поддержать через CloudTips](https://pay.cloudtips.ru/p/fb925110)
+
+<details>
+<summary>Донаты в криптовалюте</summary>
+
+**Bitcoin (BTC)**
+
+`bc1q0d2j8zgrfnr33j83y9hza3mk0py8xtpzg5wxxv`
+
+<img src="docs/img/donate-btc.png" width="160" alt="QR для Bitcoin">
+
+**TON и USDT в сети TON**
+
+`UQA_zsyjS1uVC4r0aGfCiY6skZvMsqeeUb7K425eq42KYVai`
+
+<img src="docs/img/donate-ton.png" width="160" alt="QR для TON и USDT в сети TON">
+
+В кошельке выберите Toncoin (TON) или USDT. Отправляйте USDT только в сети TON. Сети Ethereum и Tron для этого адреса не подходят.
+
+**ETH только в сети Ethereum**
+
+`0xD6dc71Eba770A4527a94FBa9D369cf6f2B2CFB15`
+
+<img src="docs/img/donate-eth.png" width="160" alt="QR для ETH в сети Ethereum">
+
+</details>
+
+## Свой каталог
+
+В форке [сборка](build.py) берёт владельца и ветку из `GITHUB_REPOSITORY` и `GITHUB_REF_NAME`. Без этих переменных локальный запуск использует `splify2/splify2-lists` и `main`.
+
+## Свой список
+
+1. Создайте `lists/office.lst`. Запишите по одному домену, IPv4-адресу, диапазону или подсети в строке. Для номеров автономных систем используйте `.asn`. [Примеры файлов и заголовки](lists/README.md).
+2. Для внешних наборов `.srs` добавьте источник в [sources.txt](sources.txt). Названия сервисов можно задать в [names.txt](names.txt).
+3. В корне выполните команды ниже. Нужны Python 3.8 или новее и доступ к сети.
 
 ```sh
-uci set splify2.main.manifest_url='https://github.com/splify2/splify2-lists/releases/latest/download/lists.json'
-uci commit splify2
+python3 build.py
+git status --short
+git diff -- lists.json lists/
 ```
 
-## Свой каталог: сделайте форк
+[Workflow](.github/workflows/lists.yml) запускается ежедневно в 03:17 UTC, вручную и при изменении списков, источников, скрипта или самого workflow в `main`. Сборка сохраняет номер версии, если содержимое каталога не изменилось.
 
-Форк работает сразу и без единой правки: сборка подставляет владельца из окружения, поэтому
-списки поедут из **вашего** дерева, а не из чужого. Дальше:
+## Внешние источники
 
-1. **Добавить список** — положить файл в [`lists/`](lists/). Один файл — один список:
-   - `имя.lst` — домены и подсети, можно вперемешку;
-   - `имя.asn` — номера автономных систем; подсети сборка спросит сама и положит рядом.
+Каждая строка `sources.txt` задаёт репозиторий, префикс ID, отображаемое имя и необязательный тип данных.
 
-   Подробности и шапка файла — в [`lists/README.md`](lists/README.md).
-
-2. **Добавить или убрать чужой источник** — строка в [`sources.txt`](sources.txt).
-   Название набора по-человечески — строка в [`names.txt`](names.txt); чего там нет, то
-   называется именем файла набора.
-
-3. **Ничего больше.** Сборка идёт раз в сутки сама (`.github/workflows/lists.yml`), а
-   `lists.json` обновляется, только если содержимое действительно изменилось.
-
-Проверить у себя на машине, ничего не публикуя:
-
-```sh
-python3 build.py     # зависимостей нет, только Python 3.8+
+```text
+Greeg0ry/b4geoip-forkop | b4geoip | b4geoip (игры и сервисы) | prefixes
 ```
 
-## Откуда берутся чужие списки
+Типы `prefixes`, `domains` и `both` задают подсети, домены или оба вида. В режиме `auto` сборка проверяет наличие `_ipcidr.mrs` и `_domain.mrs` в том же релизе. Если файлов `.mrs` нет, она включает оба вида. При ошибке запроса к GitHub сборка завершается без перезаписи каталога.
 
-`sources.txt` называет репозитории; из **последнего релиза** каждого берутся наборы `.srs`
-(формат sing-box). splify2 читает их сам — ядро steer раскладывает набор на домены и подсети
-(`steer srs-read`).
+## Формат lists.json
 
-Сейчас это:
+| Поле | Что содержит |
+|---|---|
+| `categories`, `domain_lists` | Списки подсетей и доменов соответственно |
+| `id`, `name_ru`, `description_ru` | Идентификатор для правил, название в панели и необязательное описание |
+| `file` | Путь на роутере. Для своих списков он также задаёт путь относительно `base_url` |
+| `format: "srs"`, `tag`, `url` | Тип внешнего набора, тег релиза и прямая ссылка на файл |
+| `same_as_ip` | ID списков подсетей того же сервиса, что и у доменного списка |
+| `default_on` | Включён ли список по умолчанию |
 
-| Источник | Что даёт | Приставка |
-|---|---|---|
-| [itdoginfo/allow-domains](https://github.com/itdoginfo/allow-domains) | сервисы и категории под РФ | `itdoginfo:` |
-| [Greeg0ry/b4geoip-forkop](https://github.com/Greeg0ry/b4geoip-forkop) | игры и игровые сервисы | `b4geoip:` |
-
-Приставка нужна по двум причинам: имена у источников совпадают (`roblox` есть и там, и там), и
-приставка `itdog` уже занята вторым издателем, зашитым в сам splify2 — с ней он забирал бы
-списки этого каталога себе и качал их своим, зафиксированным в пакете тегом.
-
-**Тег релиза записывается в ссылку.** Не `latest`: две сборки одного `lists.json` обязаны
-означать одно и то же, иначе «вчера работало, сегодня нет» не с чем сравнить. Пока у чужого
-издателя не вышел новый релиз, ссылки в `lists.json` не меняются, и роутеру нечего скачивать.
-
-**Сами `.srs` не качает даже сборка.** У чужого релиза спрашивается только тег и перечень
-файлов; байты списка идут напрямую с их релиза на роутер, когда человек включит список.
-
-## Что внутри lists.json
-
-Тот же формат, который splify2 читает у своего манифеста, — чтобы каталог можно было
-подменить одной ссылкой:
-
-```jsonc
-{
-  "version": "2026-09-08_20-46",        // меняется, только когда изменилось содержимое
-  "generated_at": "2026-09-08T20:46:14Z",
-  "base_url": "https://raw.githubusercontent.com/<владелец>/splify2-lists/main/lists",
-  "categories": [                        // списки ПОДСЕТЕЙ
-    { "id": "itdoginfo:telegram", "name_ru": "Telegram", "file": "itdoginfo/telegram.srs.lst",
-      "format": "srs", "tag": "2026-09-07_14-23",
-      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-09-07_14-23/telegram.srs" }
-  ],
-  "domain_lists": [                      // списки ДОМЕНОВ
-    { "id": "mydyson", "kind": "domains", "name_ru": "MyDyson",
-      "file": "mydyson.lst", "count": 1, "default_on": false },
-    { "id": "svc_itdoginfo_telegram", "kind": "domains", "name_ru": "Telegram",
-      "file": "itdoginfo/domains/telegram.srs.lst", "same_as_ip": ["itdoginfo:telegram"],
-      "format": "srs", "url": "…", "tag": "…" }
-  ]
-}
-```
-
-- **`file`** — имя половины НА РОУТЕРЕ (и, для своих списков, путь относительно `base_url`).
-  Качается `.srs`, а ядро steer держит в спеке текстовые списки: набор ему нужен только чтобы их
-  получить. Поэтому у половин чужого набора имя от набора — `telegram.srs.lst`: происхождение
-  списка читается прямо в правиле.
-- **`format: "srs"` и `url`** — «скачай вот это и разложи набором sing-box». Без них список
-  скачивается как обычный текстовый файл из `base_url`.
-- **`same_as_ip`** — «домены и подсети здесь про одно и то же»: splify2 показывает такую пару
-  одной строкой, а не двумя.
-- **`default_on`** — список включён у того, кто ничего не выбирал. В шапке файла это `on: yes`.
+[Сборка](build.py) запрашивает у GitHub тег и имена файлов релиза. Сам набор `.srs` роутер скачивает у издателя. В [релизе каталога](https://github.com/splify2/splify2-lists/releases/latest) лежит только `lists.json`.
 
 ## Лицензия
 
-Списки принадлежат их издателям; условия — в их репозиториях. Всё, что в этом репозитории
-своё (сборка, формат, документация), — MIT.
+[MIT](LICENSE) для материалов репозитория. Условия внешних источников смотрите у [itdoginfo](https://github.com/itdoginfo/allow-domains) и [Greeg0ry](https://github.com/Greeg0ry/b4geoip-forkop).
