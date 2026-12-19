@@ -160,14 +160,17 @@ def own_lists():
         path = os.path.join(LISTS_DIR, fn)
         if not os.path.isfile(path) or fn.endswith(".md"):
             continue
-        # Сгенерированное из .asn пропускаем: оно попадёт в lists.json от своего .asn.
-        if fn.endswith(".asn.lst"):
+        # Сгенерированное из .asn и дополнений пропускаем: оно попадёт в lists.json от своего
+        # исходного файла.
+        if fn.endswith(".asn.lst") or fn.endswith(".ext.lst"):
             continue
         base, ext = os.path.splitext(fn)
         if ext not in (".lst", ".asn"):
             continue
         lines = open(path, encoding="utf-8", errors="replace").read().splitlines()
         head = read_head(lines)
+        if head.get("extends"):
+            continue  # дополнение чужого списка — его собирает extend_lists()
         body = read_body(lines)
         name = head.get("name") or base
         about = head.get("about")
@@ -299,6 +302,65 @@ def upstream_lists(repo, prefix, title, kinds="auto"):
     return cats, doms
 
 
+# ---- дополнения чужих списков -------------------------------------------------------
+#
+# Файл в lists/ с шапкой `# extends: itdoginfo:google_ai` не становится своим списком, а
+# ДОПИСЫВАЕТ свои домены к чужому. Нужно, когда у издателя в списке не хватает имён, а
+# заводить второй список ради нескольких строк значит заставлять каждого включать оба.
+#
+# Как: у itdoginfo рядом с релизом в дереве того же тега лежит плоский список
+# (`Services/<имя>.lst` или `Categories/<имя>.lst`). Сборка берёт его ПО ТЕГУ из lists.json,
+# дописывает свои строки без повторов и кладёт `lists/<файл>.ext.lst`. Запись с ТЕМ ЖЕ ID
+# в lists.json начинает ссылаться на этот файл вместо набора `.srs`: правила и сервисы,
+# которые уже ссылаются на `itdoginfo:google_ai`, получают дополненный список без правок.
+# Новый тег у издателя — новая сборка дополнения.
+
+PLAIN_DIRS = ("Services", "Categories")
+
+
+def extend_lists(doms, repos):
+    if not os.path.isdir(LISTS_DIR):
+        return
+    for fn in sorted(os.listdir(LISTS_DIR)):
+        if not fn.endswith(".lst") or fn.endswith((".asn.lst", ".ext.lst")):
+            continue
+        lines = open(os.path.join(LISTS_DIR, fn), encoding="utf-8", errors="replace").read().splitlines()
+        target = read_head(lines).get("extends", "").strip()
+        if not target:
+            continue
+        ours = read_body(lines)
+        base = fn[:-4]
+        i = next((n for n, e in enumerate(doms) if e["id"] == target), None)
+        if i is None:
+            raise RuntimeError("%s: дополняет %s, но такого списка доменов нет" % (fn, target))
+        e = doms[i]
+        prefix, _, name = target.partition(":")
+        repo, tag = repos.get(prefix), e.get("tag")
+        if not repo or not tag:
+            raise RuntimeError("%s: у %s нет источника или тега" % (fn, target))
+        theirs = None
+        for d in PLAIN_DIRS:
+            url = "https://raw.githubusercontent.com/%s/%s/%s/%s.lst" % (repo, tag, d, name)
+            try:
+                theirs = read_body(get(url).decode("utf-8", "replace").splitlines())
+                break
+            except urllib.error.HTTPError as err:
+                if err.code != 404:
+                    raise
+        if theirs is None:
+            raise RuntimeError("%s: у %s нет плоского списка %s в теге %s" % (fn, repo, name, tag))
+        merged = list(dict.fromkeys(x.lower() for x in theirs + ours))
+        gen = base + ".ext.lst"
+        with open(os.path.join(LISTS_DIR, gen), "w", encoding="utf-8") as f:
+            f.write("# Собрано из %s (%s, тег %s) и %s — правьте %s.\n" % (target, repo, tag, fn, fn))
+            for x in merged:
+                f.write(x + "\n")
+        new = {k: v for k, v in e.items() if k not in ("format", "url", "file")}
+        new.update({"file": gen, "count": len(merged), "extended_by": fn})
+        doms[i] = new
+        say("  %s: %s + %d своих = %d" % (fn, target, len(merged) - len(theirs), len(merged)))
+
+
 # ---- сборка --------------------------------------------------------------------------
 
 def check_ids(cats, doms):
@@ -332,6 +394,12 @@ def main():
             return 1
         cats += c
         doms += d
+    say("дополнения:")
+    try:
+        extend_lists(doms, {prefix: repo for repo, prefix, _t, _k in read_sources()})
+    except Exception as e:  # noqa: BLE001
+        say("  НЕ ВЫШЛО — %s" % e)
+        return 1
 
     bad = check_ids(cats, doms)
     if bad:
