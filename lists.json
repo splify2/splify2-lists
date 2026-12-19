@@ -1,6 +1,6 @@
 {
-  "version": "2026-12-19_09-07",
-  "generated_at": "2026-12-19T09:07:45Z",
+  "version": "2026-12-19_09-17",
+  "generated_at": "2026-12-19T09:17:44Z",
   "base_url": "https://raw.githubusercontent.com/splify2/splify2-lists/main/lists",
   "categories": [
     {
@@ -728,13 +728,13 @@
       "id": "itdoginfo:google_ai",
       "kind": "domains",
       "name_ru": "Google AI",
-      "file": "itdoginfo/domains/google_ai.srs.lst",
-      "format": "srs",
-      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-12-15_05-31/google_ai.srs",
       "tag": "2026-12-15_05-31",
       "source": "itdoginfo/allow-domains",
       "source_name": "itdoginfo (allow-domains)",
-      "default_on": false
+      "default_on": false,
+      "file": "google_ai.ext.lst",
+      "count": 41,
+      "extended_by": "google_ai.lst"
     },
     {
       "id": "svc_itdoginfo_google_meet",
