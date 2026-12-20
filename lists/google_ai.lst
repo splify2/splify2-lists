@@ -1,7 +1,9 @@
 # extends: itdoginfo:google_ai
 #
 # Чего не хватает в Google AI у itdoginfo: Gemini Code Assist и Cloud Code (cloudcode-pa),
-# AI Studio / MakerSuite (alkali*), Firebase Studio (бывший IDX), Opal, NotebookLM и его API,
+# AI Studio / MakerSuite (alkali*), Firebase Studio (бывший IDX), Opal, NotebookLM и его API
+# (notebooklm-pa и бэкенд LabsTailwind, через который NotebookLM делает запросы; без него сервис
+# видит регион провайдера), уведомления и сигналинг Labs,
 # картинки ответов (lh3.googleusercontent.com) и проверка Android-устройства, без которой
 # приложение Gemini на Android не пускает. Сборка дописывает эти имена к списку itdoginfo
 # по его тегу: правила, где выбран «Google AI», получают их сами.
@@ -20,3 +22,7 @@ notebook.google.com
 lh3.googleusercontent.com
 notebooklm-pa.googleapis.com
 android.googleapis.com
+labstailwind.pa.googleapis.com
+labstailwind-pa.googleapis.com
+notifications-pa.googleapis.com
+signaler-pa.googleapis.com
