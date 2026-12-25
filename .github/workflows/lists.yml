@@ -18,6 +18,7 @@ on:
       - 'lists/**'
       - 'sources.txt'
       - 'build.py'
+      - 'build_index.py'
       - '.github/workflows/lists.yml'
 
 permissions:
@@ -33,7 +34,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Собрать lists.json
+      - name: Собрать lists.json и index.json
         env:
           # Без токена у GitHub API шестьдесят запросов в час на адрес раннера, и на общем
           # раннере они выбираются чужими сборками.
@@ -60,10 +61,11 @@ jobs:
           git commit -m "Списки: $(python3 -c 'import json;print(json.load(open("lists.json"))["version"])')"
           git push
 
-      # Релиз ОДИН, с постоянным тегом `lists`, и в нём ровно один файл. Постоянный тег —
-      # ради ссылки, которую человек вписывает в роутер один раз и навсегда; один файл —
-      # потому что всё остальное лежит там, где его ведут, и второй экземпляр списка
-      # означал бы два ответа на вопрос «что сейчас в telegram.srs».
+      # Релиз ОДИН, с постоянным тегом `lists`, и в нём два файла: lists.json (метаданные
+      # каталога) и index.json (поисковый индекс по спискам; списки в него не входят).
+      # Постоянный тег — ради ссылки, которую человек вписывает в роутер один раз и навсегда;
+      # остальное лежит у издателей, поэтому второй экземпляр списка означал бы два ответа на
+      # вопрос «что сейчас в telegram.srs».
       - name: Обновить релиз
         if: steps.diff.outputs.changed == 'yes'
         env:
@@ -71,10 +73,10 @@ jobs:
         run: |
           ver="$(python3 -c 'import json;print(json.load(open("lists.json"))["version"])')"
           if gh release view lists >/dev/null 2>&1; then
-            gh release upload lists lists.json --clobber
+            gh release upload lists lists.json index.json --clobber
             gh release edit lists --title "Каталог списков $ver"
           else
-            gh release create lists lists.json \
+            gh release create lists lists.json index.json \
               --title "Каталог списков $ver" \
-              --notes "Единственный файл этого релиза — lists.json: перечень списков для splify2. Ссылка для роутера: https://github.com/${{ github.repository }}/releases/latest/download/lists.json"
+              --notes "В релизе два файла: lists.json — перечень списков для splify2, index.json — индекс для поиска по ним. Ссылка для роутера: https://github.com/${{ github.repository }}/releases/latest/download/lists.json"
           fi
