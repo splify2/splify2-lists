@@ -16,9 +16,16 @@ splify2 умеет сам (`steer srs-read` раскладывает набор 
 
 Третье: формат. lists.json — это тот же формат, который splify2 читает у своего манифеста:
 `categories` (списки подсетей) и `domain_lists` (списки доменов), связанные через
-`same_as_ip`, когда обе половины пришли из одного источника. Новых полей ровно три —
-`format`, `url` и `tag`, — и нужны они только чужим наборам: «скачай вот это, разложи как
-srs, возьми свою половину».
+`same_as_ip`, когда обе половины пришли из одного источника. Для чужих наборов есть
+`format`, `url` и `tag`: «скачай вот это, разложи как srs, возьми свою половину».
+
+Четвёртое: индекс поиска. Отдельный файл index.json (см. build_index.py) содержит
+общий словарь уникальных доменов с перевёрнутыми метками (`com.google.adservice`) и
+фронт-кодированием, а также дельта-varint ссылки на него по каждому id; в lists.json
+остаётся только маленькая ссылка `index`. Панель ищет по этому индексу, не скачивая
+SRS на роутер ради одного запроса. Индексируются только домены: поиск по IP-адресам
+не поддерживается. Сами файлы `.srs` по-прежнему не перекладываются: у чужого релиза
+берётся тег и ссылка, а содержимое читается только на этапе сборки.
 
 Зависимостей нет: только стандартная библиотека Python 3.8+. Запуск: `python3 build.py`.
 """
@@ -32,10 +39,13 @@ import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 
+import build_index
+
 ROOT = os.path.dirname(os.path.abspath(__file__))
 LISTS_DIR = os.path.join(ROOT, "lists")
 SOURCES = os.path.join(ROOT, "sources.txt")
 OUT = os.path.join(ROOT, "lists.json")
+INDEX = os.path.join(ROOT, "index.json")
 
 # Владелец репозитория подставляется из окружения Actions, чтобы форк работал БЕЗ единой
 # правки: у форка свой base_url, и списки поедут из его дерева, а не из чужого.
@@ -411,35 +421,57 @@ def main():
         "version": now.strftime("%Y-%m-%d_%H-%M"),
         "generated_at": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "base_url": BASE_URL,
+        "index": "index.json",
         "categories": cats,
         "domain_lists": doms,
     }
+
+    say("индекс поиска:")
+    try:
+        idx, counts = build_index.build_index(out, LISTS_DIR, get)
+    except Exception as e:  # noqa: BLE001
+        say("  НЕ ВЫШЛО — %s" % e)
+        return 1
+    say("  доменов в индексе: %d, неполных: %d" %
+        (counts["domains"], counts["partial"]))
 
     # НИЧЕГО НЕ ИЗМЕНИЛОСЬ — НИЧЕГО И НЕ ТРОГАЕМ.
     #
     # Сравнивается СОДЕРЖАНИЕ, без времени сборки и без номера версии: они меняются каждую
     # ночь по построению, и по ним «изменилось» значило бы «сборка была», а не «списки
-    # другие». Совпало — файл не переписывается вовсе, значит `git status` чист, значит
+    # другие». Совпало — файлы не переписываются вовсе, значит `git status` чист, значит
     # ночная сборка не делает ни коммита, ни релиза. Это не экономия байтов: релиз,
     # переизданный без изменений, отменяет главное свойство версии — «одна версия, одно
     # содержимое», и человек, у которого «вчера работало», не может сказать, что поменялось.
     #
-    # Сами наборы `.srs` мы не качаем ни при каких условиях: у чужого релиза спрашивается
-    # только его тег и перечень файлов, а ссылка на файл уезжает в lists.json как есть.
+    # Для индекса поиска содержимое SRS читается на этапе сборки, но сами файлы не
+    # перекладываются: в lists.json уезжают только тег и прямая ссылка на издателя.
     keep = lambda d: {k: v for k, v in d.items() if k not in ("version", "generated_at")}
+    old = old_idx = None
     if os.path.exists(OUT):
         try:
             old = json.load(open(OUT, encoding="utf-8"))
         except Exception:  # noqa: BLE001 — испорченный файл нам не судья, пишем новый
             old = None
-        if old and keep(old) == keep(out):
-            say("изменений нет — lists.json не тронут (%s)" % old.get("version", "?"))
-            return 0
+    if os.path.exists(INDEX):
+        try:
+            old_idx = json.load(open(INDEX, encoding="utf-8"))
+        except Exception:  # noqa: BLE001
+            old_idx = None
+    same_idx = bool(old_idx and old_idx.get("schema") == 2 and
+                    {k: v for k, v in old_idx.items() if k != "version"} ==
+                    {k: v for k, v in idx.items() if k != "version"})
+    if old and keep(old) == keep(out) and same_idx:
+        say("изменений нет — lists.json и index.json не тронуты (%s)" % old.get("version", "?"))
+        return 0
 
     with open(OUT, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=2, sort_keys=False)
         f.write("\n")
-    say("lists.json обновлён: подсетей %d, доменов %d" % (len(cats), len(doms)))
+    with open(INDEX, "w", encoding="utf-8") as f:
+        json.dump(idx, f, ensure_ascii=False, separators=(",", ":"))
+        f.write("\n")
+    say("lists.json и index.json обновлены: подсетей %d, доменов %d" % (len(cats), len(doms)))
     return 0
 
 
