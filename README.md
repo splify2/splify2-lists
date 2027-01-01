@@ -67,6 +67,26 @@ git diff -- lists.json lists/
 
 [Workflow](.github/workflows/lists.yml) запускается ежедневно в 03:17 UTC, вручную и при изменении списков, источников, скрипта или самого workflow в `main`. Сборка сохраняет номер версии, если содержимое каталога не изменилось.
 
+## Значки
+
+[icons.json](icons.json) — единственное место, где лежат значки списков. Панель SteerUI скачивает его на роутер вместе с `lists.json`, поэтому новому списку значок добавляется здесь, без выпуска новой панели. Прежние панели и ядро этот файл не читают.
+
+| Поле | Что содержит |
+|---|---|
+| `schema`, `version` | Версия формата (`1`) и отпечаток содержимого: по нему панель узнаёт, что её набор не устарел |
+| `icons` | По ключу: `d` — один путь 24×24, `color` — цвет плашки, `w` — толщина линии для линейного знака, `evenodd` — правило заливки, `source` и `license` — откуда взят, `box` и `pick` — какая часть исходника нужна |
+| `lists` | id списка → ключ значка |
+| `without` | id списков, которые намеренно без значка, и причина. Панель показывает буквы |
+
+Добавить значок: впишите в `icons` запись с `color`, `source` и `license`, в `lists` — id списка и ключ, затем
+
+```sh
+python3 icons.py refresh ключ   # скачать путь из source и привести к полю 24×24
+python3 icons.py check          # проверить файл и покрытие каталога
+```
+
+Берите значок только из источника с ясной лицензией. Список без значка даёт предупреждение в Actions и публикацию не останавливает; при ошибке в `icons.json` каталог тоже публикуется, а в релизе остаются прежние значки.
+
 ## Внешние источники
 
 Каждая строка `sources.txt` задаёт репозиторий, префикс ID, отображаемое имя и необязательный тип данных.
@@ -104,8 +124,10 @@ Greeg0ry/b4geoip-forkop | b4geoip | b4geoip (игры и сервисы) | prefi
 [Сборка](build.py) запрашивает у GitHub тег и имена файлов релиза. Для поиска ей нужно
 прочитать содержимое списков: свои `.lst` лежат в `lists/`, чужие `.srs` скачиваются по
 ссылке из записи и разбираются [build_index.py](build_index.py). На роутер эти файлы
-по-прежнему не перекладываются — он скачивает `.srs` у издателя. В [релизе каталога](https://github.com/splify2/splify2-lists/releases/latest) два файла: `lists.json` и `index.json`.
+по-прежнему не перекладываются — он скачивает `.srs` у издателя. В [релизе каталога](https://github.com/splify2/splify2-lists/releases/latest) три файла: `lists.json`, `index.json` и `icons.json`.
 
 ## Лицензия
 
-[MIT](LICENSE) для материалов репозитория. Условия внешних источников смотрите у [itdoginfo](https://github.com/itdoginfo/allow-domains) и [Greeg0ry](https://github.com/Greeg0ry/b4geoip-forkop).
+[MIT](LICENSE) для материалов репозитория, кроме путей в `icons.json`: у каждого значка свой источник и своя лицензия, они записаны в полях `source` и `license`. Это [Simple Icons](https://simpleicons.org) (CC0-1.0), [Arcticons](https://github.com/Arcticons-Team/Arcticons) (CC BY-SA 4.0), [Lucide](https://lucide.dev) (ISC), [Tabler Icons](https://tabler.io/icons) и [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) (MIT), [Material Design Icons](https://pictogrammers.com/library/mdi/) (Apache-2.0), [Mana](https://github.com/andrewgioia/mana) (SIL OFL 1.1) и файлы Wikimedia Commons (лицензия у каждого своя; `PD-textlogo` — логотип из простых фигур и текста, не охраняется авторским правом). Пути приведены к полю 24×24, одному цвету и округлены, у части взят один слой или фрагмент. Товарные знаки принадлежат их владельцам и служат только для узнавания сервиса.
+
+Условия внешних источников смотрите у [itdoginfo](https://github.com/itdoginfo/allow-domains) и [Greeg0ry](https://github.com/Greeg0ry/b4geoip-forkop).

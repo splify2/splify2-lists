@@ -19,6 +19,8 @@ on:
       - 'sources.txt'
       - 'build.py'
       - 'build_index.py'
+      - 'icons.json'
+      - 'icons.py'
       - '.github/workflows/lists.yml'
 
 permissions:
@@ -41,6 +43,14 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python3 build.py
 
+      # Значки. Список без значка — предупреждение в журнале, испорченный icons.json — ошибка
+      # шага, но НЕ остановка: каталог публикуется в любом случае, а в релизе остаются прежние
+      # значки (их кладёт последний шаг, и только если проверка прошла).
+      - name: Проверить значки
+        id: icons
+        continue-on-error: true
+        run: python3 icons.py check
+
       - name: Что изменилось
         id: diff
         run: |
@@ -61,8 +71,9 @@ jobs:
           git commit -m "Списки: $(python3 -c 'import json;print(json.load(open("lists.json"))["version"])')"
           git push
 
-      # Релиз ОДИН, с постоянным тегом `lists`, и в нём два файла: lists.json (метаданные
-      # каталога) и index.json (поисковый индекс по спискам; списки в него не входят).
+      # Релиз ОДИН, с постоянным тегом `lists`, и в нём три файла: lists.json (метаданные
+      # каталога), index.json (поисковый индекс по спискам; списки в него не входят) и
+      # icons.json (значки списков для панели, кладёт следующий шаг).
       # Постоянный тег — ради ссылки, которую человек вписывает в роутер один раз и навсегда;
       # остальное лежит у издателей, поэтому второй экземпляр списка означал бы два ответа на
       # вопрос «что сейчас в telegram.srs».
@@ -78,5 +89,21 @@ jobs:
           else
             gh release create lists lists.json index.json \
               --title "Каталог списков $ver" \
-              --notes "В релизе два файла: lists.json — перечень списков для splify2, index.json — индекс для поиска по ним. Ссылка для роутера: https://github.com/${{ github.repository }}/releases/latest/download/lists.json"
+              --notes "В релизе три файла: lists.json — перечень списков для splify2, index.json — индекс для поиска по ним, icons.json — значки списков. Ссылка для роутера: https://github.com/${{ github.repository }}/releases/latest/download/lists.json"
+          fi
+
+      # Значки меняются отдельно от списков, поэтому своё сравнение: файл в релизе против файла в
+      # дереве. Шаг последний и необязательный — каталог к этому моменту уже опубликован.
+      - name: Обновить значки в релизе
+        if: steps.icons.outcome == 'success'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          old="$(mktemp -d)"
+          gh release download lists --pattern icons.json --dir "$old" 2>/dev/null || true
+          if cmp -s "$old/icons.json" icons.json; then
+            echo "значки не изменились"
+          else
+            gh release upload lists icons.json --clobber
           fi
