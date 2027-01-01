@@ -361,6 +361,7 @@ def build_index(manifest, lists_dir, fetch):
     """
     cache = {}
     bags = {}
+    skipped = []
     for section in ("domain_lists", "categories"):
         for row in manifest.get(section, []):
             if row.get("format") == "srs":
@@ -368,7 +369,15 @@ def build_index(manifest, lists_dir, fetch):
                 if not url:
                     continue
                 if url not in cache:
-                    cache[url] = parse_srs(fetch(url))
+                    # Чужой файл не скачался или не разобрался — каталог из-за поиска не ждёт:
+                    # список остаётся в нём и находится по названию.
+                    try:
+                        cache[url] = parse_srs(fetch(url))
+                    except Exception as e:  # noqa: BLE001 — причина уходит в журнал сборки
+                        cache[url] = None
+                        skipped.append("%s: %s" % (row["id"], e))
+                if cache[url] is None:
+                    continue
                 domains, partial = _srs_fields(cache[url])
             else:
                 path = "%s/%s" % (lists_dir.rstrip("/"), row["file"])
@@ -379,5 +388,6 @@ def build_index(manifest, lists_dir, fetch):
     stats = {
         "domains": sum(len(ds) for ds, _partial in bags.values()),
         "partial": sum(1 for _ds, partial in bags.values() if partial),
+        "skipped": skipped,
     }
     return doc, stats

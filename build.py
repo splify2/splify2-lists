@@ -434,6 +434,8 @@ def main():
         return 1
     say("  доменов в индексе: %d, неполных: %d" %
         (counts["domains"], counts["partial"]))
+    for line in counts["skipped"]:
+        say("  пропущен %s" % line)
 
     # НИЧЕГО НЕ ИЗМЕНИЛОСЬ — НИЧЕГО И НЕ ТРОГАЕМ.
     #
